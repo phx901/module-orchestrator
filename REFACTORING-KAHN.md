@@ -19,7 +19,7 @@ lives in **one file**, `src/app/orchestrator/kahn.ts`, and is covered by
 - `src/app/module/graph-validation/cycle-detection.ts` (DFS, builds the cycle path for error messages).
 - No in-degree counter in the `Orchestrator` class. Readiness stays derived from module states.
 - `orchestrator.ts`: only the import line in Step 2 changes.
-- Templates, styles, `PLAN.md`, `README.md`.
+- Templates, styles, `README.md`.
 
 ## Clean code rules (already applied in all code below)
 
