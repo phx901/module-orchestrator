@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Module, ModuleId } from '../../module/module';
-import { indexModulesById } from '../../module/module-utils';
 import { Orchestrator } from '../orchestrator';
 import { ModuleCard } from '../../module/module-card/module-card';
+import { computeLayers } from '../kahn';
 import { NODE_WIDTH, NODE_HEIGHT, SPACING_X, SPACING_Y } from './graph-constants';
 import { EdgeLayout, GraphLayout, NodeLayout } from './graph-layout';
-
 
 @Component({
   selector: 'app-orchestrator-graph',
@@ -24,68 +23,68 @@ export class OrchestratorGraph {
   }
 }
 
-function computeDepths(modules: Module[]): Map<ModuleId, number> {
-  const modulesById = indexModulesById(modules);
-  const depths = new Map<ModuleId, number>();
+function computeLayout(modules: Module[]): GraphLayout {
+  const layers = computeLayers(modules);
+  const positions = positionNodes(layers);
+  const nodes = [...positions.values()];
 
-  function resolve(id: ModuleId): number {
-    const cached = depths.get(id);
-    if (cached !== undefined) return cached;
-
-    const dependsOn = modulesById.get(id)?.dependsOn ?? [];
-    
-    const depth = dependsOn.length > 0 ? Math.max(...dependsOn.map(resolve)) + 1 : 0;
-    depths.set(id, depth);
-    return depth;
-  }
-
-  for (const module of modules) {
-    resolve(module.id);
-  }
-  return depths;
+  return {
+    nodes,
+    edges: createEdges(modules, positions),
+    width: calculateWidth(nodes),
+    height: calculateHeight(layers),
+  };
 }
 
-function computeLayout(modules: Module[]): GraphLayout {
-  const depths = computeDepths(modules);
-  const layers = new Map<number, ModuleId[]>();
-  for (const module of modules) {
-    const depth = depths.get(module.id) ?? 0;
-    layers.set(depth, [...(layers.get(depth) ?? []), module.id]);
-  }
-
+function positionNodes(layers: ModuleId[][]): Map<ModuleId, NodeLayout> {
   const positions = new Map<ModuleId, NodeLayout>();
-  let maxWidth = 0;
-  for (const [depth, moduleIds] of layers) {
-    moduleIds.forEach((id, index) => {
-      const x = index * (NODE_WIDTH + SPACING_X);
-      const y = depth * (NODE_HEIGHT + SPACING_Y);
-      positions.set(id, { id, x, y });
-      maxWidth = Math.max(maxWidth, x + NODE_WIDTH);
-    });
-  }
+  layers.forEach((moduleIds, depth) => positionLayer(moduleIds, depth, positions));
+  return positions;
+}
 
-  const edges: EdgeLayout[] = [];
-  for (const module of modules) {
-    const to = positions.get(module.id);
-    if (!to) continue;
-    for (const dependencyId of module.dependsOn) {
-      const from = positions.get(dependencyId);
-      if (!from) continue;
-      edges.push({
-        id: `${dependencyId}->${module.id}`,
-        x1: from.x + NODE_WIDTH / 2,
-        y1: from.y + NODE_HEIGHT,
-        x2: to.x + NODE_WIDTH / 2,
-        y2: to.y,
-      });
-    }
-  }
+function positionLayer(moduleIds: ModuleId[], depth: number, positions: Map<ModuleId, NodeLayout>): void {
+  moduleIds.forEach((id, index) => positions.set(id, createNodeLayout(id, index, depth)));
+}
 
-  const maxDepth = layers.size > 0 ? Math.max(...layers.keys()) : 0;
+function createNodeLayout(id: ModuleId, index: number, depth: number): NodeLayout {
   return {
-    nodes: [...positions.values()],
-    edges,
-    width: maxWidth,
-    height: (maxDepth + 1) * (NODE_HEIGHT + SPACING_Y) - SPACING_Y,
+    id,
+    x: index * (NODE_WIDTH + SPACING_X),
+    y: depth * (NODE_HEIGHT + SPACING_Y),
   };
+}
+
+function createEdges(modules: Module[], positions: Map<ModuleId, NodeLayout>): EdgeLayout[] {
+  return modules.flatMap((module) => createEdgesToModule(module, positions));
+}
+
+function createEdgesToModule(module: Module, positions: Map<ModuleId, NodeLayout>): EdgeLayout[] {
+  const to = positions.get(module.id);
+  if (!to) return [];
+  return findDependencyPositions(module, positions).map((from) => createEdge(from, to));
+}
+
+function findDependencyPositions(module: Module, positions: Map<ModuleId, NodeLayout>): NodeLayout[] {
+  return module.dependsOn
+    .filter((dependencyId) => positions.has(dependencyId))
+    .map((dependencyId) => positions.get(dependencyId)!);
+}
+
+function createEdge(from: NodeLayout, to: NodeLayout): EdgeLayout {
+  return {
+    id: `${from.id}->${to.id}`,
+    x1: from.x + NODE_WIDTH / 2,
+    y1: from.y + NODE_HEIGHT,
+    x2: to.x + NODE_WIDTH / 2,
+    y2: to.y,
+  };
+}
+
+function calculateWidth(nodes: NodeLayout[]): number {
+  return Math.max(0, ...nodes.map((node) => node.x + NODE_WIDTH));
+}
+
+function calculateHeight(layers: ModuleId[][]): number {
+  const layerCount = Math.max(layers.length, 1);
+  return layerCount * (NODE_HEIGHT + SPACING_Y) - SPACING_Y;
 }
