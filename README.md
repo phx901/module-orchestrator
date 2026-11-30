@@ -2,7 +2,7 @@
 
 Angular-Demo für einen Orchestrator, der Berechnungsmodule mit Abhängigkeiten
 parallel/nacheinander ausführt, Ergebnisse zwischen Modulen weitergibt und
-Fehler isoliert. Details zum Konzept: siehe [PLAN.md](PLAN.md).
+Fehler isoliert.
 
 ## Voraussetzungen
 
@@ -52,7 +52,7 @@ npm run build
    Liste hinzufügen.
 3. `dependsOn` bestimmt sowohl die Ausführungsreihenfolge als auch, welche
    `Result`-Objekte der Vorgänger-Module im `inputs`-Parameter von `execute()`
-   ankommen (siehe `Abhängigkeit vs. Datenfluss` in [PLAN.md](PLAN.md)).
+   ankommen.
 
 ## Backend-URL konfigurieren
 

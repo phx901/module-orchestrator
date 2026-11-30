@@ -1,7 +1,8 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { EMPTY, Observable, Subject } from 'rxjs';
 import { catchError, map, mergeMap, tap } from 'rxjs/operators';
-import { getDependents, getReadyModules } from './scheduling';
+import { getReadyModules } from './kahn';
+import { getDependents } from './scheduling';
 import { validateModuleGraph } from '../module/graph-validation/module-graph-validation';
 import { countStatesWithStatus, hasStateWithStatus } from '../module/module-state-utils';
 import { ModuleState } from '../module/module-state';
